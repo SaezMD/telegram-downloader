@@ -75,6 +75,9 @@ class Utils:
         num_videos = download_info.get('num_videos', None)
         media_group_id = download_info['message'].media_group_id if download_info['message'].media_group_id else None
 
+        disk = shutil.disk_usage("/download")
+        free_gb = disk.free / (1024 ** 3)
+
         summary = (
             f"**Download completed**\n\n"
             f"**File Name:** {file_name}\n"
@@ -83,7 +86,8 @@ class Utils:
             f"**Start Time:** {start_hour}\n"
             f"**End Time:** {end_hour}\n"
             f"**Download Time:** {elapsed_time:.2f} seconds\n"
-            f"**Download Speed:** {download_speed:.2f} KB/s"
+            f"**Download Speed:** {download_speed:.2f} KB/s\n"
+            f"**Free Space:** {free_gb:.2f} GB"
         )
 
         if origin_group:
