@@ -11,6 +11,16 @@ BASE = Path(os.getenv("LIBRARY_DIR", "/mnt/plexmedia"))
 DEST_LIBROS = BASE / "Books"
 DEST_PELIS = BASE / "Peliculas"
 DEST_SERIES = BASE / "Series"
+SRC_DESDE = os.getenv("ORGANIZER_SRC_FROM", "/download")
+SRC_HASTA = os.getenv("ORGANIZER_SRC_TO", "/watch/telegrambot2")
+
+
+def a_ruta_biblioteca(ruta):
+    texto = str(ruta)
+    if texto.startswith(SRC_DESDE + "/"):
+        return Path(SRC_HASTA + texto[len(SRC_DESDE):])
+    return Path(texto)
+
 
 EXT_LIBROS = {".epub", ".pdf", ".mobi", ".azw3", ".cbz", ".cbr"}
 EXT_VIDEO = {".mkv", ".mp4", ".avi", ".mov", ".m4v"}
@@ -63,7 +73,9 @@ def calcular_destino(ruta, tipo, info):
 
 def organizar(ruta):
     """Mueve el archivo a su carpeta y devuelve el texto para el mensaje."""
-    ruta = Path(ruta)
+    ruta = a_ruta_biblioteca(ruta)
+    if not ruta.exists():
+        return f"NOT MOVED: no encuentro el archivo ({ruta})"
     tipo, info = clasificar(ruta)
 
     if tipo == "ignorar":
