@@ -5,6 +5,7 @@ import time
 import shutil
 from env import Env
 from logger_config import logger
+from organizer import organizar
 
 class Utils:
     def __init__(self):
@@ -100,6 +101,12 @@ class Utils:
         #    summary += f"\n**media group id:** {media_group_id}"
 
         low_space_gb = float(os.getenv("LOW_DISK_GB", "5"))
+
+        try:
+            resultado = organizar(os.path.join(download_folder, file_name))
+        except Exception as e:
+            resultado = f"NOT MOVED: error inesperado ({e})"
+        summary += f"\n**Organizer:** {resultado}"
 
         if free_gb < low_space_gb:
             summary += f"\n\n⚠️ **LOW DISK SPACE:** only {free_gb:.2f} GB left"
