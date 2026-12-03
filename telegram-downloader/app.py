@@ -29,7 +29,7 @@ from info_handler import InfoMessages
 
 #uvloop.install()
 
-logger.info(f"Starting Telegram Downloader Bot Started : {datetime.now():%Y/%m/%d %H:%M:%S}")
+logger.info(f"Starting SaezMD Telegram Downloader Bot Started : {datetime.now():%Y/%m/%d %H:%M:%S}")
 
 class Config:
     def __init__(self):
@@ -63,12 +63,12 @@ semaphore = asyncio.Semaphore(int(env.MAX_CONCURRENT_TASKS))
 while True:
     try:
         with app:
-            msg_txt = "Telegram Downloader Bot Started\n\n"
+            msg_txt = "SaezMD Telegram Downloader Bot Started\n\n"
             msg_txt += f"bot version: {config.BOT_VERSION}\n"
             msg_txt += f"pyrogram version: {pyrogram_version}\n"
             msg_txt += f"yt_dlp version: {yt_dlp.version.__version__}\n"
             
-            logger.info(f"Telegram Downloader Bot Started : {datetime.now():%Y/%m/%d %H:%M:%S}")
+            logger.info(f"SaezMD Telegram Downloader Bot Started : {datetime.now():%Y/%m/%d %H:%M:%S}")
             app.send_message(int(env.AUTHORIZED_USER_ID[0]), msg_txt)
             print_handler.print_variable("BOT_VERSION", config.BOT_VERSION)
             print_handler.print_variable("PYROGRAM_VERSION", pyrogram_version)
@@ -319,7 +319,7 @@ async def handle_callback_query(client, callback_query: CallbackQuery):
 
 if __name__ == "__main__":
 
-    logger.info("Telegram Downloader Bot Started")
+    logger.info("SaezMD Telegram Downloader Bot Started")
     #app.run()
 
     app.start()

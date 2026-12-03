@@ -87,7 +87,7 @@ class Utils:
             f"**End Time:** {end_hour}\n"
             f"**Download Time:** {elapsed_time:.2f} seconds\n"
             f"**Download Speed:** {download_speed:.2f} KB/s\n"
-            f"**Free Space:** {free_gb:.2f} GB"
+            f"\n**Free Space:** {free_gb:.2f} GB"
         )
 
         if origin_group:
