@@ -99,7 +99,9 @@ class Utils:
         #if media_group_id:
         #    summary += f"\n**media group id:** {media_group_id}"
 
-        if free_gb < 5:
+        low_space_gb = float(os.getenv("LOW_DISK_GB", "5"))
+
+        if free_gb < low_space_gb:
             summary += f"\n\n⚠️ **LOW DISK SPACE:** only {free_gb:.2f} GB left"
 
         return summary

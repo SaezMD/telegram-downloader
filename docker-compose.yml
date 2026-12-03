@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
     telegram-downloader:
-        image: jsavargas/telegram-downloader
+        image: ghcr.io/saezmd/telegram-downloader:latest
         container_name: telegram-downloader
         restart: unless-stopped
         environment:
@@ -10,7 +10,8 @@ services:
             - API_HASH=${API_HASH}
             - BOT_TOKEN=${BOT_TOKEN}
             - AUTHORIZED_USER_ID=${AUTHORIZED_USER_ID}
-            - TZ=America/Santiago
+            - TZ=Europe/Madrid
+            - LOW_DISK_GB=5
         volumes:
             - ./config:/config
             - ./download:/download
