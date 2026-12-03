@@ -99,6 +99,9 @@ class Utils:
         #if media_group_id:
         #    summary += f"\n**media group id:** {media_group_id}"
 
+        if free_gb < 5:
+            summary += f"\n\n⚠️ **LOW DISK SPACE:** only {free_gb:.2f} GB left"
+
         return summary
 
     def removeFiles(self):
