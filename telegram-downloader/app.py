@@ -116,6 +116,20 @@ async def handle_files(client: Client, message: Message):
                     file_name = info_handler.getFileName(message)
                     _FileSize = info_handler.getFileSize(message)
 
+                    #avoid download if the free space is lower than the current file to be downloaded + 1GB reserve
+                    reserve = float(os.getenv("DISK_RESERVE_GB", "1")) * 1024 ** 3
+                    free_bytes = shutil.disk_usage("/download").free
+                    if _FileSize and _FileSize + reserve > free_bytes:
+                        await start_msg.edit_text(
+                            f"**NOT DOWNLOADED:** not enough disk space\n\n"
+                            f"**File Name:** {file_name}\n"
+                            f"**File Size:** {utils.format_size(_FileSize)}\n"
+                            f"**Free Space:** {utils.format_size(free_bytes)}"
+                        )
+                        pendingMessagesHandler.remove_pending_message(message.id, message)
+                        return False
+
+
                     download_path = downloadPathManager.getDownloadPath(message, origin_group, file_name)
                     file_name = downloadPathManager.getDownloadFilename(message, origin_group, file_name)
 
@@ -299,6 +313,18 @@ async def handle_commands(client: Client, message: Message):
     message2file(message)
     await command_handler.process_command(client, message)
 
+@app.on_message(filters.command("espacio"))
+async def handle_space(client: Client, message: Message):
+    user_id = info_handler.get_userId(message)
+    if not (user_id and str(user_id) in env.AUTHORIZED_USER_ID):
+        return
+    disk = shutil.disk_usage("/download")
+    gb = 1024 ** 3
+    await message.reply_text(
+        f"**Free Space:** {disk.free / gb:.2f} GB\n"
+        f"**Used:** {disk.used / gb:.2f} GB\n"
+        f"**Total:** {disk.total / gb:.2f} GB ({disk.used / disk.total:.0%} used)"
+    )
 
 @app.on_message(filters.text)
 async def handle_text_messages(client, message: Message):
