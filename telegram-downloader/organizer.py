@@ -2,6 +2,8 @@ import os
 import re
 import shutil
 import unicodedata
+import json
+import uuid
 from pathlib import Path
 from guessit import guessit
 
@@ -11,6 +13,7 @@ BASE = Path(os.getenv("LIBRARY_DIR", "/mnt/plexmedia"))
 DEST_LIBROS = BASE / "Books"
 DEST_PELIS = BASE / "Peliculas"
 DEST_SERIES = BASE / "Series"
+PENDING_FILE = Path(os.getenv("ORGANIZER_PENDING_FILE", "/config/pending_series.json"))
 SRC_DESDE = os.getenv("ORGANIZER_SRC_FROM", "/download")
 SRC_HASTA = os.getenv("ORGANIZER_SRC_TO", "/watch/telegrambot2")
 
@@ -44,6 +47,47 @@ def carpeta_serie(titulo, temporada):
                 return c
     return DEST_SERIES / nombre
 
+def serie_conocida(titulo):
+    """True si el título coincide con alguna carpeta de Series (sin el sufijo S01)."""
+    objetivo = normalizar(titulo)
+    if DEST_SERIES.exists():
+        for c in DEST_SERIES.iterdir():
+            if c.is_dir() and normalizar(re.sub(r"\s+S\d+$", "", c.name)) == objetivo:
+                return True
+    return False
+
+
+def _leer_pendientes():
+    try:
+        return json.loads(PENDING_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _guardar_pendientes(datos):
+    PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PENDING_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, PENDING_FILE)
+
+
+def crear_pendiente(ruta, titulo, temporada):
+    datos = _leer_pendientes()
+    for token, p in datos.items():
+        if p["ruta"] == str(ruta):
+            return token
+    token = uuid.uuid4().hex[:8]
+    datos[token] = {"ruta": str(ruta), "titulo": titulo, "temporada": temporada}
+    _guardar_pendientes(datos)
+    return token
+
+
+def buscar_pendiente(ruta):
+    ruta = str(a_ruta_biblioteca(ruta))
+    for token, p in _leer_pendientes().items():
+        if p["ruta"] == ruta:
+            return token
+    return None
 
 def clasificar(ruta):
     ext = ruta.suffix.lower()
@@ -80,6 +124,15 @@ def organizar(ruta):
 
     if tipo == "ignorar":
         return f"NOT MOVED: tipo de archivo no reconocido ({ruta.suffix or 'sin extensión'})"
+
+    if tipo == "serie":
+        titulo = info.get("title")
+        temporada = info.get("season")
+        if titulo and temporada and not serie_conocida(titulo):
+            if DRY_RUN:
+                return f"DRY RUN: preguntaría por la serie «{titulo}» T{temporada}"
+            crear_pendiente(ruta, titulo, temporada)
+            return f"NOT MOVED: ¿serie nueva? «{titulo}» T{temporada}, pendiente de confirmar"
 
     destino = calcular_destino(ruta, tipo, info)
     if destino is None:
