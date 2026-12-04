@@ -12,11 +12,10 @@ import yt_dlp
 import shutil
 
 from pyrogram import Client, errors, idle, filters, __version__ as pyrogram_version
-from pyrogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from pyrogram.errors import FloodWait, RPCError, AuthBytesInvalid
-
 from organizer import (buscar_pendiente, obtener_pendiente, listar_series_temporada,
-                       guardar_opciones, resolver_pendiente, descartar_pendiente)
+                       guardar_opciones, resolver_pendiente, descartar_pendiente, guardar_pregunta, buscar_por_pregunta)
+from pyrogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, ForceReply
 
 from env import Env
 from utils import Utils 
@@ -332,6 +331,29 @@ async def handle_space(client: Client, message: Message):
         f"**Total:** {disk.total / gb:.2f} GB ({disk.used / disk.total:.0%} used)"
     )
 
+@app.on_message(filters.text & filters.reply)
+async def handle_title_reply(client: Client, message: Message):
+    user_id = info_handler.get_userId(message)
+    if not (user_id and str(user_id) in env.AUTHORIZED_USER_ID):
+        message.continue_propagation()
+
+    token = buscar_por_pregunta(message.reply_to_message_id)
+    if not token:
+        message.continue_propagation()
+
+    pendiente = obtener_pendiente(token)
+    resultado = resolver_pendiente(token, titulo=message.text.strip())
+    if resultado.startswith("NOT MOVED"):
+        await message.reply_text(resultado)
+        return
+
+    original = await client.get_messages(pendiente["chat_id"], pendiente["msg_id"])
+    await original.edit_text(poner_resultado(original.text.markdown, resultado))
+    try:
+        await message.reply_to_message.delete()
+    except Exception:
+        pass
+
 @app.on_message(filters.text)
 async def handle_text_messages(client, message: Message):
     logger.info(f"handle_text_messages : {message}")
@@ -351,9 +373,16 @@ async def handle_callback_query(client, callback_query: CallbackQuery):
 def teclado_pregunta(token):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📂 Elegir serie existente", callback_data=f"ser:ls:{token}")],
+        [InlineKeyboardButton("✏️ Otro título", callback_data=f"ser:tit:{token}")],
         [InlineKeyboardButton("✅ Crear con este título", callback_data=f"ser:ok:{token}")],
         [InlineKeyboardButton("🚫 Dejar sin mover", callback_data=f"ser:skip:{token}")],
     ])
+
+def poner_resultado(texto, resultado):
+    """Sustituye la línea Organizer del mensaje por el resultado final."""
+    if "**Organizer:**" in texto:
+        return re.sub(r"\*\*Organizer:\*\*.*", f"**Organizer:** {resultado}", texto)
+    return f"{texto}\n\n{resultado}"
 
 
 @app.on_callback_query(filters.regex(r'^ser:'))
@@ -382,6 +411,15 @@ async def handle_series_callback(client, cq: CallbackQuery):
         await cq.answer()
         return
 
+    if accion == "tit":
+        pregunta = await cq.message.reply_text(
+            f"Responde a este mensaje con el título de la serie para «{pendiente['titulo']}» T{pendiente['temporada']}",
+            reply_markup=ForceReply(selective=True),
+        )
+        guardar_pregunta(token, pregunta.id, cq.message.id, cq.message.chat.id)
+        await cq.answer()
+        return
+
     if accion == "back":
         await cq.message.edit_reply_markup(teclado_pregunta(token))
         await cq.answer()
@@ -407,7 +445,7 @@ async def handle_series_callback(client, cq: CallbackQuery):
         await cq.answer(resultado[:190], show_alert=True)
         return
 
-    await cq.message.edit_text(f"{cq.message.text.markdown}\n\n{resultado}")
+    await cq.message.edit_text(poner_resultado(cq.message.text.markdown, resultado))
     await cq.answer()
 
 if __name__ == "__main__":

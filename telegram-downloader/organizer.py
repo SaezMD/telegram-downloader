@@ -117,6 +117,20 @@ def descartar_pendiente(token):
         _guardar_pendientes(datos)
 
 
+def guardar_pregunta(token, ask_id, msg_id, chat_id):
+    datos = _leer_pendientes()
+    if token in datos:
+        datos[token].update({"ask_id": ask_id, "msg_id": msg_id, "chat_id": chat_id})
+        _guardar_pendientes(datos)
+
+
+def buscar_por_pregunta(ask_id):
+    for token, p in _leer_pendientes().items():
+        if p.get("ask_id") == ask_id:
+            return token
+    return None
+
+
 def resolver_pendiente(token, carpeta_nombre=None, titulo=None):
     """Mueve el archivo pendiente y devuelve el texto del resultado."""
     datos = _leer_pendientes()
