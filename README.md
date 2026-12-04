@@ -2,22 +2,6 @@
 
 Telegram bot developed using the Pyrogram library that allows the download of forwarded files.
 
-
-
-## Telegram Downloader bot
-
-[GITHUB](https://github.com/jsavargas/telethon_downloader)
-
-[DOCKERHUB](https://hub.docker.com/r/jsavargas/telegram-downloader)
-
-## Telethon Downloader
-
-[telethon_downloader Github](https://github.com/jsavargas/telethon_downloader)
-
-[telethon_downloader Dockerhub](https://hub.docker.com/r/jsavargas/telethon_downloader)
-
-
-
 # Telegram Bot with Automatic Download
 
 This Telegram Bot, built with the Pyrogram client, is designed to automatically download documents, videos, photos, audios, and much more. With significantly faster speeds than its predecessor made with Telethon, this bot ensures quick and efficient downloads of all types of files sent to it. Additionally, it now offers the capability to download videos and audios from YouTube, as well as direct links to files via their URL.
