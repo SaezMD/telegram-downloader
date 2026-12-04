@@ -34,7 +34,7 @@ logger.info(f"Starting SaezMD Telegram Downloader Bot Started : {datetime.now():
 
 class Config:
     def __init__(self):
-        self.BOT_VERSION = "1.0.1"
+        self.BOT_VERSION = "1.0.2"
         self.PYROGRAM_VERSION = pyrogram_version
         self.YT_DLP_VERSION = yt_dlp.version.__version__
 
@@ -350,7 +350,7 @@ async def handle_title_reply(client: Client, message: Message):
     original = await client.get_messages(pendiente["chat_id"], pendiente["msg_id"])
     await original.edit_text(poner_resultado(original.text.markdown, resultado))
     try:
-        await message.reply_to_message.delete()
+        await message.reply_to_message.edit_text("✅ Título recibido")
     except Exception:
         pass
 
