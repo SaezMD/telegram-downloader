@@ -15,6 +15,8 @@ from pyrogram import Client, errors, idle, filters, __version__ as pyrogram_vers
 from pyrogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from pyrogram.errors import FloodWait, RPCError, AuthBytesInvalid
 
+from organizer import (buscar_pendiente, obtener_pendiente, listar_series_temporada,
+                       guardar_opciones, resolver_pendiente, descartar_pendiente)
 
 from env import Env
 from utils import Utils 
@@ -264,7 +266,11 @@ async def handle_files(client: Client, message: Message):
                     }
 
                     summary = utils.create_download_summary(download_info)
-                    await start_msg.edit_text(summary)
+                    token = buscar_pendiente(os.path.join(download_path, file_name))
+                    if token:
+                        await start_msg.edit_text(summary, reply_markup=teclado_pregunta(token))
+                    else:
+                        await start_msg.edit_text(summary)
                 if env.IS_DELETE: await message.delete()
 
     except Exception as e:
@@ -342,6 +348,67 @@ async def handle_text_messages(client, message: Message):
 async def handle_callback_query(client, callback_query: CallbackQuery):
     await url_downloader.handle_callback_query(client, callback_query)
 
+def teclado_pregunta(token):
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("📂 Elegir serie existente", callback_data=f"ser:ls:{token}")],
+        [InlineKeyboardButton("✅ Crear con este título", callback_data=f"ser:ok:{token}")],
+        [InlineKeyboardButton("🚫 Dejar sin mover", callback_data=f"ser:skip:{token}")],
+    ])
+
+
+@app.on_callback_query(filters.regex(r'^ser:'))
+async def handle_series_callback(client, cq: CallbackQuery):
+    if str(cq.from_user.id) not in env.AUTHORIZED_USER_ID:
+        await cq.answer("Not authorized", show_alert=True)
+        return
+
+    partes = cq.data.split(":")
+    accion, token = partes[1], partes[2]
+    pendiente = obtener_pendiente(token)
+    if not pendiente:
+        await cq.answer("Esta pregunta ya no existe", show_alert=True)
+        return
+
+    if accion == "ls":
+        opciones = listar_series_temporada(pendiente["temporada"])[:90]
+        if not opciones:
+            await cq.answer(f"No hay carpetas de la temporada {pendiente['temporada']}", show_alert=True)
+            return
+        guardar_opciones(token, opciones)
+        filas = [[InlineKeyboardButton(nombre, callback_data=f"ser:pick:{token}:{i}")]
+                 for i, nombre in enumerate(opciones)]
+        filas.append([InlineKeyboardButton("⬅️ Volver", callback_data=f"ser:back:{token}")])
+        await cq.message.edit_reply_markup(InlineKeyboardMarkup(filas))
+        await cq.answer()
+        return
+
+    if accion == "back":
+        await cq.message.edit_reply_markup(teclado_pregunta(token))
+        await cq.answer()
+        return
+
+    if accion == "pick":
+        idx = int(partes[3])
+        opciones = pendiente.get("opciones", [])
+        if idx >= len(opciones):
+            await cq.answer("Opción no válida", show_alert=True)
+            return
+        resultado = resolver_pendiente(token, carpeta_nombre=opciones[idx])
+    elif accion == "ok":
+        resultado = resolver_pendiente(token)
+    elif accion == "skip":
+        descartar_pendiente(token)
+        resultado = "NOT MOVED: lo has dejado sin mover"
+    else:
+        await cq.answer()
+        return
+
+    if resultado.startswith("NOT MOVED") and accion != "skip":
+        await cq.answer(resultado[:190], show_alert=True)
+        return
+
+    await cq.message.edit_text(f"{cq.message.text.markdown}\n\n{resultado}")
+    await cq.answer()
 
 if __name__ == "__main__":
 

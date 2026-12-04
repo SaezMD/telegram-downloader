@@ -89,6 +89,69 @@ def buscar_pendiente(ruta):
             return token
     return None
 
+def listar_series_temporada(temporada):
+    """Carpetas de Series de esa temporada, p. ej. todas las '... S01'."""
+    if not DEST_SERIES.exists():
+        return []
+    sufijo = f" S{int(temporada):02d}"
+    return sorted(
+        (c.name for c in DEST_SERIES.iterdir() if c.is_dir() and c.name.endswith(sufijo)),
+        key=str.lower,
+    )
+
+
+def obtener_pendiente(token):
+    return _leer_pendientes().get(token)
+
+
+def guardar_opciones(token, opciones):
+    datos = _leer_pendientes()
+    if token in datos:
+        datos[token]["opciones"] = opciones
+        _guardar_pendientes(datos)
+
+
+def descartar_pendiente(token):
+    datos = _leer_pendientes()
+    if datos.pop(token, None) is not None:
+        _guardar_pendientes(datos)
+
+
+def resolver_pendiente(token, carpeta_nombre=None, titulo=None):
+    """Mueve el archivo pendiente y devuelve el texto del resultado."""
+    datos = _leer_pendientes()
+    p = datos.get(token)
+    if not p:
+        return "NOT MOVED: esa pregunta ya no existe"
+
+    ruta = Path(p["ruta"])
+    if not ruta.exists():
+        datos.pop(token)
+        _guardar_pendientes(datos)
+        return "NOT MOVED: el archivo ya no está en completed"
+
+    if carpeta_nombre:
+        carpeta = DEST_SERIES / carpeta_nombre
+    else:
+        carpeta = carpeta_serie(titulo or p["titulo"], p["temporada"])
+
+    destino = carpeta / ruta.name
+    if destino.exists():
+        return f"NOT MOVED: ya existe en destino ({carpeta})"
+
+    carpeta_nueva = not carpeta.exists()
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(ruta), str(destino))
+    except Exception as e:
+        return f"NOT MOVED: error al mover ({e})"
+
+    datos.pop(token)
+    _guardar_pendientes(datos)
+    texto = f"📺 Serie → {carpeta}"
+    texto += " (carpeta NUEVA)" if carpeta_nueva else " (carpeta ya existía)"
+    return texto
+
 def clasificar(ruta):
     ext = ruta.suffix.lower()
     if ext in EXT_LIBROS:
