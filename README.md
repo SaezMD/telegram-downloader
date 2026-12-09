@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="mainphoto.jpeg" alt="Telegram Downloader Logo" width="160" height="160" style="border-radius: 50%;" />
+  <img src="mainphoto.jpeg" alt="Telegram Downloader Logo" width="600" height="600" style="border-radius: 50%;" />
 </p>
 
 # Telegram Downloader (fork) — v1.0.2
