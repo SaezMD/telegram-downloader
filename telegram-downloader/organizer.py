@@ -136,6 +136,18 @@ def buscar_pendiente(ruta):
             return token
     return None
 
+def guardar_texto(ruta, texto):
+    """Guarda el resumen completo del archivo para poder reeditarlo al resolver la pregunta."""
+    datos = _leer_pendientes()
+    ruta = str(a_ruta_biblioteca(ruta))
+    cambio = False
+    for p in datos.values():
+        for a in p["archivos"]:
+            if a["ruta"] == ruta:
+                a["texto"] = texto
+                cambio = True
+    if cambio:
+        _guardar_pendientes(datos)
 
 def listar_series_temporada(temporada):
     """Carpetas de Series de esa temporada, p. ej. todas las '... S01'."""

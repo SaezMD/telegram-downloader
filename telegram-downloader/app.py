@@ -15,7 +15,7 @@ from pyrogram import Client, errors, idle, filters, __version__ as pyrogram_vers
 from pyrogram.errors import FloodWait, RPCError, AuthBytesInvalid
 from organizer import (buscar_pendiente, obtener_pendiente, listar_series_temporada,
                        guardar_opciones, resolver_pendiente, descartar_pendiente, guardar_pregunta,
-                       buscar_por_pregunta, fijar_contexto)
+                       buscar_por_pregunta, fijar_contexto, guardar_texto)
 from pyrogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, ForceReply
 
 from env import Env
@@ -266,19 +266,21 @@ async def handle_files(client: Client, message: Message):
                         'message': message
                     }
 
-                    fijar_contexto(grupo=message.media_group_id, mensaje_id=message.id, chat_id=message.chat.id)
+                    fijar_contexto(grupo=message.media_group_id, mensaje_id=start_msg.id, chat_id=start_msg.chat.id)
                     try:
                         summary = utils.create_download_summary(download_info)
                     finally:
                         fijar_contexto()
 
-                    token = buscar_pendiente(os.path.join(download_path, file_name))
+                    ruta_final = os.path.join(download_path, file_name)
+                    guardar_texto(ruta_final, summary)  # sin await entre medias
+                    token = buscar_pendiente(ruta_final)
                     pendiente = obtener_pendiente(token) if token else None
-                    if pendiente and pendiente.get("msg_id") == message.id:
-                        # Solo el archivo que creó la pregunta lleva los botones
+                    if pendiente and pendiente.get("msg_id") == start_msg.id:
                         await start_msg.edit_text(summary, reply_markup=teclado_pregunta(token))
                     else:
                         await start_msg.edit_text(summary)
+
                 if env.IS_DELETE: await message.delete()
 
     except Exception as e:
@@ -396,39 +398,51 @@ def poner_resultado(texto, resultado):
     return f"{texto}\n\n{resultado}"
 
 async def aplicar_resultados(client, resultados):
-    """Escribe el resultado de cada archivo en su propio mensaje."""
+    """Reedita el resumen de cada archivo con su resultado final (sin botones)."""
     for archivo, texto in resultados:
+        base = archivo.get("texto")
+        if not base:
+            logger.warning(f"aplicar_resultados: no hay texto guardado para el mensaje {archivo.get('mensaje_id')}")
+            continue
         try:
-            mensaje = await client.get_messages(archivo["chat_id"], archivo["mensaje_id"])
-            await mensaje.edit_text(poner_resultado(mensaje.text.markdown, texto))
+            await client.edit_message_text(archivo["chat_id"], archivo["mensaje_id"],
+                                           poner_resultado(base, texto))
         except Exception as e:
             logger.warning(f"aplicar_resultados: no pude actualizar el mensaje {archivo.get('mensaje_id')}: {e}")
+
+
+async def _responder(cq, texto=None, alerta=False):
+    """Contesta al botón sin que un error de caducidad rompa el flujo."""
+    try:
+        await cq.answer(texto, show_alert=alerta)
+    except Exception as e:
+        logger.warning(f"_responder: no pude contestar al botón: {e}")
 
 
 @app.on_callback_query(filters.regex(r'^ser:'))
 async def handle_series_callback(client, cq: CallbackQuery):
     if str(cq.from_user.id) not in env.AUTHORIZED_USER_ID:
-        await cq.answer("Not authorized", show_alert=True)
+        await _responder(cq, "Not authorized", alerta=True)
         return
 
     partes = cq.data.split(":")
     accion, token = partes[1], partes[2]
     pendiente = obtener_pendiente(token)
     if not pendiente:
-        await cq.answer("Esta pregunta ya no existe", show_alert=True)
+        await _responder(cq, "Esta pregunta ya no existe", alerta=True)
         return
 
     if accion == "ls":
         opciones = listar_series_temporada(pendiente["temporada"])[:90]
         if not opciones:
-            await cq.answer(f"No hay carpetas de la temporada {pendiente['temporada']}", show_alert=True)
+            await _responder(cq, f"No hay carpetas de la temporada {pendiente['temporada']}", alerta=True)
             return
         guardar_opciones(token, opciones)
         filas = [[InlineKeyboardButton(nombre, callback_data=f"ser:pick:{token}:{i}")]
                  for i, nombre in enumerate(opciones)]
         filas.append([InlineKeyboardButton("⬅️ Volver", callback_data=f"ser:back:{token}")])
         await cq.message.edit_reply_markup(InlineKeyboardMarkup(filas))
-        await cq.answer()
+        await _responder(cq)
         return
 
     if accion == "tit":
@@ -437,39 +451,43 @@ async def handle_series_callback(client, cq: CallbackQuery):
             reply_markup=ForceReply(selective=True),
         )
         guardar_pregunta(token, pregunta.id, cq.message.id, cq.message.chat.id)
-        await cq.answer()
+        await _responder(cq)
         return
 
     if accion == "back":
         await cq.message.edit_reply_markup(teclado_pregunta(token))
-        await cq.answer()
+        await _responder(cq)
         return
 
     if accion == "pick":
         idx = int(partes[3])
         opciones = pendiente.get("opciones", [])
         if idx >= len(opciones):
-            await cq.answer("Opción no válida", show_alert=True)
+            await _responder(cq, "Opción no válida", alerta=True)
             return
-        resultados = resolver_pendiente(token, carpeta_nombre=opciones[idx])
-    elif accion == "ok":
-        resultados = resolver_pendiente(token)
-    elif accion == "skip":
-        resultados = [(a, "NOT MOVED: lo has dejado sin mover") for a in descartar_pendiente(token)]
-    else:
-        await cq.answer()
+        carpeta = opciones[idx]
+    elif accion not in ("ok", "skip"):
+        await _responder(cq)
         return
 
+    # A partir de aquí puede tardar: contestamos ya para que el botón no caduque
+    await _responder(cq, "Procesando…")
+
+    if accion == "pick":
+        resultados = resolver_pendiente(token, carpeta_nombre=carpeta)
+    elif accion == "ok":
+        resultados = resolver_pendiente(token)
+    else:
+        resultados = [(a, "NOT MOVED: lo has dejado sin mover") for a in descartar_pendiente(token)]
+
     if not resultados:
-        await cq.answer("Esta pregunta ya no existe", show_alert=True)
+        await cq.message.reply_text("Esa pregunta ya no existe (quizá ya se resolvió con otro botón)")
         return
 
     await aplicar_resultados(client, resultados)
 
     if accion != "skip" and all(texto.startswith("NOT MOVED") for _, texto in resultados):
-        await cq.answer(resultados[0][1][:190], show_alert=True)
-    else:
-        await cq.answer()
+        await cq.message.reply_text(resultados[0][1])
 
 @app.on_callback_query(filters.regex(r'^del:'))
 async def handle_delete_callback(client, cq: CallbackQuery):
