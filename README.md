@@ -2,65 +2,105 @@
   <img src="mainphoto.jpeg" alt="Telegram Downloader Logo" width="600" height="600" style="border-radius: 50%;" />
 </p>
 
-# Telegram Downloader (fork) — v1.0.2
+# Telegram Downloader (SaezMD fork)
 
-A fork of [jsavargas/telegram-downloader](https://github.com/jsavargas/telegram-downloader), the Telegram bot that downloads the files you send it (and links, through yt-dlp) into a Docker volume.
+Telegram bot that downloads the media you send or forward to it, stores it on your server, and organizes it into a media library (Books, Movies, TV series) that Plex or Jellyfin can read.
 
-This fork adds **disk-space awareness** and a **built-in organizer** that moves finished downloads into a Plex/Jellyfin-style library, so you no longer need a second container for that.
+This is a fork of [jsavargas/telegram-downloader](https://github.com/jsavargas/telegram-downloader), extended with disk space management, automatic organization, and library maintenance commands.
 
-> Based on upstream `1.0.0-r22`. For the base configuration (API credentials, authorized users, yt-dlp options, etc.) see the upstream README. This fork is not affiliated with the upstream author.
+**Current version: 1.0.3**
 
 ---
 
-## What's new in 1.0.2
+## Features
 
-### Disk space
+- Download documents, videos, audio, photos and animations sent or forwarded to the bot.
+- Free disk space shown in every "Download completed" message.
+- Warning when free space drops below a configurable threshold.
+- Refuses downloads that would not fit on the disk, keeping a configurable reserve.
+- Automatic organization of finished downloads into `Books/`, `Peliculas/` and `Series/`.
+- Interactive questions when the bot does not know which series folder a file belongs to.
+- One question per album: files forwarded together that belong to the same series share a single question, and your answer applies to all of them.
+- Persistent pending questions: they survive container restarts.
+- Commands to check disk space, create series folders, and delete content with confirmation.
 
-- **Free space in every message.** The "Download completed" message now ends with a `Free Space` line, measured on the `/download` volume.
-- **Low-disk warning.** If the free space is below a threshold, the message also carries a `⚠️ LOW DISK SPACE` line. The threshold is configurable with `LOW_DISK_GB` (default `5`).
-- **Not enough space? The download is skipped.** Before downloading a file sent through Telegram, the bot checks that it fits plus a safety reserve (`DISK_RESERVE_GB`, default `1`). If it doesn't, the message says `NOT DOWNLOADED: not enough disk space` and nothing is downloaded.
-- **`/espacio` command.** Replies instantly with free, used and total space. Only authorized users get an answer.
+---
 
-### Built-in organizer
+## Commands
 
-When a download finishes, the bot moves the file to its place in your library and reports it in the same message (`Organizer:` line).
+| Command | Who | Description |
+|---|---|---|
+| `/help` | Authorized users | Shows the list of commands. |
+| `/version` | Authorized users | Shows the bot version. |
+| `/espacio` | Authorized users | Shows free, used and total space of the download disk. |
+| `/nueva <name>` | Authorized users | Creates a series folder in `Series/` with the exact name you give. Example: `/nueva El loto blanco` |
+| `/borrar` | Authorized users | Deletes a series folder or a movie/file after confirmation. See below. |
+
+Other commands inherited from the original project (rename, move, extension and group rules) are still available. Run `/help` for the full list.
+
+### `/borrar`
+
+1. Send `/borrar`.
+2. Choose **Serie** or **Película**.
+   - **Serie** lists the folders inside `Series/`.
+   - **Película** lists the files in `Peliculas/` and `downloads/`, with the folder shown next to each name.
+3. Pick an item. The bot shows its name, total size and number of files.
+4. Confirm with **Sí, borrar**, or cancel.
+
+Deletion is permanent: there is no trash folder. The bot only deletes items directly inside those folders, does not follow symbolic links, and refuses to delete while a download is in progress.
+
+---
+
+## How organization works
+
+When a download finishes, the bot decides where the file goes based on its name:
 
 | File | Destination |
 |---|---|
 | Books (`.epub .pdf .mobi .azw3 .cbz .cbr`) | `Books/` |
-| Video recognised as an episode (`.mkv .mp4 .avi .mov .m4v`) | `Series/<Title> S<season>/` (e.g. `Series/Mindhunter S01/`) |
-| Any other video | `Peliculas/` |
-| Anything else (photos, `.torrent`, `.md`...) | **not moved** → `NOT MOVED: ...` |
+| Video recognized as an episode | `Series/<Title> S<season>/` |
+| Other video (`.mkv .mp4 .avi .mov .m4v`) | `Peliculas/` |
+| Anything else | Not moved. The message says `NOT MOVED: tipo de archivo no reconocido`. |
 
-- Episodes are detected with [guessit](https://github.com/guessit-io/guessit).
-- Series folders are matched ignoring case, accents and punctuation, so `csi 1x01` goes into an existing `CSI S01`.
-- A new season of a series you already have (`CSI 2x01` when `CSI S01` exists) creates `CSI S02` automatically.
-- The organizer never overwrites: if the destination file already exists, the file stays where it is with `NOT MOVED: ya existe en destino`.
-- Every case that is not moved starts with `NOT MOVED` and says why (unknown file type, series title/season not detected, already exists, move error).
+Rules:
 
-> The folder names `Books`, `Peliculas` and `Series` are fixed in the code.
+- Files are never overwritten. If the destination exists, the file is left in place.
+- Series folder names are compared without accents, case or punctuation.
+- If the series title is **not** already in `Series/`, the bot does not create the folder by itself. It asks you with buttons:
+  - **Elegir serie existente**: pick from the folders of that season.
+  - **Crear con este título**: create the folder with the detected title.
+  - **Otro título**: reply to the bot's message with the correct title.
+  - **Dejar sin mover**: leave the file in `completed/`.
+- Once a series folder exists, later episodes are moved automatically, without questions.
+- If you create the folder first with `/nueva`, no question is asked at all.
 
-### Asks you when it can't be sure of the series
+### Albums
 
-A file called `Malas intenciones 1x01.mkv` is ambiguous: is that the series, or the title of the episode? When the detected title doesn't match any folder in `Series`, the bot does **not** create a new folder. It leaves the file in `completed` and attaches buttons to the message:
-
-- **📂 Choose existing series** — lists the folders of that season (e.g. all the `... S01`) so you can pick the right one.
-- **✅ Create with this title** — creates the folder with the detected title.
-- **✏️ Other title** — the bot asks you to reply to its message with the series title.
-- **🚫 Leave unmoved** — keeps the file in `completed`.
-
-Pending questions are stored in `/config/pending_series.json`, so they survive restarts. Tip: create your series folders in advance; anything that matches them is moved without asking.
-
-### Docker image and CI
-
-- Image based on `python:3.12-slim`: about **640 MB instead of 1.6 GB** with the full Python image.
-- `pyrogram` is pinned to `2.0.106`.
-- A GitHub Actions workflow (`.github/workflows/docker-ghcr.yml`) builds and publishes the image to **GitHub Container Registry**, with no secrets to configure. It runs on pushes that touch the code, manually, and **every Monday at 04:00 UTC**, so the image always ships a recent `yt-dlp`.
-- The original Docker Hub workflow is kept in the repo but disabled in this fork.
+When you forward several files at once, Telegram sends them as an album. If they share the same detected series title, the bot asks **one** question for the whole album, and your answer moves every file to its own season folder. Files that finish after you answer are moved directly if the folder already exists.
 
 ---
 
-## Quick start
+## Requirements
+
+- Docker and Docker Compose (or Portainer).
+- A Telegram API ID and hash, and a bot token from [@BotFather](https://t.me/BotFather).
+- A storage volume for the library and one for the download folder.
+
+The published image is built for `linux/arm64` only.
+
+---
+
+## Installation
+
+### Docker image
+
+```
+ghcr.io/saezmd/telegram-downloader:latest
+```
+
+Note: the image name must be lowercase and include `ghcr.io/`.
+
+### Example stack
 
 ```yaml
 services:
@@ -73,71 +113,75 @@ services:
       - API_HASH=your_api_hash
       - BOT_TOKEN=your_bot_token
       - AUTHORIZED_USER_ID=your_telegram_user_id
-      - TZ=Europe/Madrid
-      - PUID=1001
-      - PGID=1001
-      # New in this fork
       - LOW_DISK_GB=5
       - DISK_RESERVE_GB=1
       - LIBRARY_DIR=/watch
-      - ORGANIZER_DRY_RUN=true   # switch to false when the messages look right
     volumes:
-      - ./config:/config
       - /path/to/library/telegrambot2:/download
       - /path/to/library:/watch
-    tty: true
+      - /path/to/config:/config
 ```
 
-`/path/to/library` is the folder that contains `Books`, `Peliculas` and `Series`.
+Replace the paths and credentials with your own. Keep credentials out of public repositories.
 
-**Why two mounts of the same disk?** The organizer reads the finished file through `/watch` (`/download` is mapped to `/watch/telegrambot2`), so the move is an instant rename. Moving between two different mount points would copy the whole file first and need as much free space as the file itself. If your layout differs, adjust `ORGANIZER_SRC_FROM` and `ORGANIZER_SRC_TO`.
+### Updating
 
-**Start with `ORGANIZER_DRY_RUN=true`.** The bot then only reports where each file *would* go (`DRY RUN: ...`) and moves nothing. Once the messages look right, set it to `false` and update the stack.
+1. Pull the new image or rebuild it.
+2. In Portainer, use **Update the stack** with **Re-pull** enabled.
+3. Send `/version` to confirm the new version.
 
-### Environment variables added by this fork
+---
+
+## Configuration
 
 | Variable | Default | Description |
 |---|---|---|
-| `LOW_DISK_GB` | `5` | Free-space threshold (GB) below which the warning is shown. Use a plain number (`2.5`, not `2.5GB`). |
-| `DISK_RESERVE_GB` | `1` | GB that must remain free after a download. If the file doesn't fit with this reserve, it is skipped. |
-| `LIBRARY_DIR` | `/mnt/plexmedia` | Library root with `Books`, `Peliculas` and `Series`, as seen inside the container (use `/watch` in the example above). |
-| `ORGANIZER_DRY_RUN` | `false` | `true` = report only, don't move anything. |
-| `ORGANIZER_SRC_FROM` | `/download` | Path prefix of the downloads as the bot knows it. |
-| `ORGANIZER_SRC_TO` | `/watch/telegrambot2` | Same folder as seen through the library mount. |
-| `ORGANIZER_PENDING_FILE` | `/config/pending_series.json` | Where unanswered series questions are saved. |
+| `LOW_DISK_GB` | `5` | Show a warning when free space is below this value (GB). Decimals allowed. |
+| `DISK_RESERVE_GB` | `1` | Free space that must remain after a download. Downloads that would leave less are refused. Only applies to files sent through Telegram. |
+| `LIBRARY_DIR` | `/mnt/plexmedia` | Root of the library inside the container. It must contain `Series/`, `Peliculas/` and `Books/`. |
+| `ORGANIZER_DRY_RUN` | `false` | `true` simulates the organizer without moving files. |
+| `ORGANIZER_SRC_FROM` | `/download` | Download path as seen by the bot. |
+| `ORGANIZER_SRC_TO` | `/watch/telegrambot2` | The same folder as seen through the library mount. |
+| `ORGANIZER_PENDING_FILE` | `/config/pending_series.json` | File where pending questions are stored. |
+
+The library and the download folder should be on the same disk. Moving files between two different mounts makes Linux copy the whole file, which is slow and can fill the disk.
 
 ---
 
-## What the messages look like
+## Changelog
 
-```
-Download completed
+### 1.0.3
 
-File Name: Mindhunter 1x01.mkv
-Download Folder: /download/completed
-File Size: 1.70 MB
-...
-Free Space: 62.10 GB
-Organizer: 📺 Serie → /watch/Series/Mindhunter S01 (carpeta ya existía)
-```
+- New `/nueva <name>` command to create series folders before downloading.
+- New `/borrar` command with confirmation, for series folders and movies/files.
+- New `/espacio` command showing free, used and total disk space.
+- Albums: one organization question per album instead of one per file.
+- Fixed: the answer to a question button could fail with `QUERY_ID_INVALID` and leave the bot silent. Buttons are now acknowledged before the work starts.
+- Fixed: summary messages were not updated after a question was answered.
+- Fixed: pending questions from the previous format are converted automatically.
+- Fixed: `/delrenamegroup` pointed to the wrong handler.
+- Help texts updated in English and Spanish.
 
-```
-Organizer: NOT MOVED: tipo de archivo no reconocido (.jpg)
-Organizer: NOT MOVED: ¿serie nueva? «Malas intenciones» T1, pendiente de confirmar
-```
+### 1.0.2
 
----
-
-## Known limitations
-
-- **The image is built for `linux/arm64` only** (it was made for an Oracle Ampere server). To use it on `amd64`, build it yourself or change `platforms` (and the runner) in the workflow.
-- The free-space pre-check and the series-title buttons only apply to **files sent through Telegram**. The organizer also runs when the summary is created for URL downloads (yt-dlp), but an unrecognised series from a URL is just left in `completed` as `NOT MOVED`, without buttons.
-- Several downloads can run at once (`MAX_CONCURRENT_TASKS`), and each one checks the free space on its own, so together they can exceed what's left.
-- A title typed with **✏️ Other title** is used as typed: a typo creates a wrong folder. Prefer the list of existing series.
-- The organizer and its messages are partly in Spanish (`Peliculas`, `carpeta NUEVA`...).
+- Free space in every "Download completed" message.
+- Low disk space warning (`LOW_DISK_GB`).
+- Refusal of downloads that do not fit (`DISK_RESERVE_GB`).
+- Integrated organizer with interactive questions for unknown series.
+- Pending questions stored in `/config`.
+- Image size reduced from about 1.6 GB to about 640 MB (`python:3.12-slim`).
+- Weekly image rebuild to keep `yt-dlp` up to date.
 
 ---
 
 ## Credits
+
+- Original project: [jsavargas/telegram-downloader](https://github.com/jsavargas/telegram-downloader)
+- Pyrogram, yt-dlp and guessit.
+
+## License
+
+Same license as the original project. Check the upstream repository before redistributing.
+
 
 Built on [jsavargas/telegram-downloader](https://github.com/jsavargas/telegram-downloader). Check the upstream repository for its license and base documentation.
