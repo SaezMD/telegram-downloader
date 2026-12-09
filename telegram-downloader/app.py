@@ -14,7 +14,8 @@ import shutil
 from pyrogram import Client, errors, idle, filters, __version__ as pyrogram_version
 from pyrogram.errors import FloodWait, RPCError, AuthBytesInvalid
 from organizer import (buscar_pendiente, obtener_pendiente, listar_series_temporada,
-                       guardar_opciones, resolver_pendiente, descartar_pendiente, guardar_pregunta, buscar_por_pregunta)
+                       guardar_opciones, resolver_pendiente, descartar_pendiente, guardar_pregunta,
+                       buscar_por_pregunta, fijar_contexto)
 from pyrogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, ForceReply
 
 from env import Env
@@ -265,9 +266,16 @@ async def handle_files(client: Client, message: Message):
                         'message': message
                     }
 
-                    summary = utils.create_download_summary(download_info)
+                    fijar_contexto(grupo=message.media_group_id, mensaje_id=message.id, chat_id=message.chat.id)
+                    try:
+                        summary = utils.create_download_summary(download_info)
+                    finally:
+                        fijar_contexto()
+
                     token = buscar_pendiente(os.path.join(download_path, file_name))
-                    if token:
+                    pendiente = obtener_pendiente(token) if token else None
+                    if pendiente and pendiente.get("msg_id") == message.id:
+                        # Solo el archivo que creó la pregunta lleva los botones
                         await start_msg.edit_text(summary, reply_markup=teclado_pregunta(token))
                     else:
                         await start_msg.edit_text(summary)
@@ -342,14 +350,16 @@ async def handle_title_reply(client: Client, message: Message):
     if not token:
         message.continue_propagation()
 
-    pendiente = obtener_pendiente(token)
-    resultado = resolver_pendiente(token, titulo=message.text.strip())
-    if resultado.startswith("NOT MOVED"):
-        await message.reply_text(resultado)
+    resultados = resolver_pendiente(token, titulo=message.text.strip())
+    if not resultados:
+        await message.reply_text("Esa pregunta ya no existe")
         return
 
-    original = await client.get_messages(pendiente["chat_id"], pendiente["msg_id"])
-    await original.edit_text(poner_resultado(original.text.markdown, resultado))
+    await aplicar_resultados(client, resultados)
+
+    if all(texto.startswith("NOT MOVED") for _, texto in resultados):
+        await message.reply_text(resultados[0][1])
+        return
     try:
         await message.reply_to_message.edit_text("✅ Título recibido")
     except Exception:
@@ -384,6 +394,15 @@ def poner_resultado(texto, resultado):
     if "**Organizer:**" in texto:
         return re.sub(r"\*\*Organizer:\*\*.*", f"**Organizer:** {resultado}", texto)
     return f"{texto}\n\n{resultado}"
+
+async def aplicar_resultados(client, resultados):
+    """Escribe el resultado de cada archivo en su propio mensaje."""
+    for archivo, texto in resultados:
+        try:
+            mensaje = await client.get_messages(archivo["chat_id"], archivo["mensaje_id"])
+            await mensaje.edit_text(poner_resultado(mensaje.text.markdown, texto))
+        except Exception as e:
+            logger.warning(f"aplicar_resultados: no pude actualizar el mensaje {archivo.get('mensaje_id')}: {e}")
 
 
 @app.on_callback_query(filters.regex(r'^ser:'))
@@ -432,22 +451,25 @@ async def handle_series_callback(client, cq: CallbackQuery):
         if idx >= len(opciones):
             await cq.answer("Opción no válida", show_alert=True)
             return
-        resultado = resolver_pendiente(token, carpeta_nombre=opciones[idx])
+        resultados = resolver_pendiente(token, carpeta_nombre=opciones[idx])
     elif accion == "ok":
-        resultado = resolver_pendiente(token)
+        resultados = resolver_pendiente(token)
     elif accion == "skip":
-        descartar_pendiente(token)
-        resultado = "NOT MOVED: lo has dejado sin mover"
+        resultados = [(a, "NOT MOVED: lo has dejado sin mover") for a in descartar_pendiente(token)]
     else:
         await cq.answer()
         return
 
-    if resultado.startswith("NOT MOVED") and accion != "skip":
-        await cq.answer(resultado[:190], show_alert=True)
+    if not resultados:
+        await cq.answer("Esta pregunta ya no existe", show_alert=True)
         return
 
-    await cq.message.edit_text(poner_resultado(cq.message.text.markdown, resultado))
-    await cq.answer()
+    await aplicar_resultados(client, resultados)
+
+    if accion != "skip" and all(texto.startswith("NOT MOVED") for _, texto in resultados):
+        await cq.answer(resultados[0][1][:190], show_alert=True)
+    else:
+        await cq.answer()
 
 @app.on_callback_query(filters.regex(r'^del:'))
 async def handle_delete_callback(client, cq: CallbackQuery):
