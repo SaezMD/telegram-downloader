@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="mainphoto.jpeg" alt="Telegram Downloader Logo" width="160" height="160" style="border-radius: 50%;" />
+</p>
+
 # Telegram Downloader (fork) — v1.0.2
 
 A fork of [jsavargas/telegram-downloader](https://github.com/jsavargas/telegram-downloader), the Telegram bot that downloads the files you send it (and links, through yt-dlp) into a Docker volume.
