@@ -41,6 +41,10 @@ class CommandHelp:
                 - /delextensionpath <extension>
                 - /delextensionpath <REPLY>
 
+        /nueva <name> - Creates a series folder in Series/ with the exact name.
+            - Usage: /nueva followed by the series name, exactly as you want the folder called.
+            - Example: /nueva El loto blanco        
+
         /addgrouppath
         /delgrouppath
 
@@ -104,12 +108,15 @@ class CommandHelp:
                 /delrenamegroup
                 /delrenamegroup <group Id>
 
+        /nueva <nombre> - Crea una carpeta de serie en Series/ con el nombre exacto.
+            - Uso: /nueva seguido del nombre de la serie, tal como quieres que se llame la carpeta.
+            - Ejemplo: /nueva El loto blanco
+
         Pronto se agregarán más comandos. ¡Mantente atento!
 
         Los comandos pueden usarse tanto en chats privados como en chats grupales.
         Asegúrate de que el bot tenga los permisos necesarios para acceder a mensajes y archivos en los chats grupales.
-    
-    
+      
     
     ''')
 
