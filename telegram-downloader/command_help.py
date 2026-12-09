@@ -45,6 +45,9 @@ class CommandHelp:
             - Usage: /nueva followed by the series name, exactly as you want the folder called.
             - Example: /nueva El loto blanco        
 
+        /espacio - Shows free, used and total space on the library disk.
+            - Usage: Simply type /espacio.
+
         /borrar - Deletes a series folder or a movie/file, with confirmation.
             - Usage: /borrar, then choose Serie or Película and confirm.
 
@@ -114,6 +117,9 @@ class CommandHelp:
         /nueva <nombre> - Crea una carpeta de serie en Series/ con el nombre exacto.
             - Uso: /nueva seguido del nombre de la serie, tal como quieres que se llame la carpeta.
             - Ejemplo: /nueva El loto blanco
+
+        /espacio - Muestra el espacio libre, usado y total del disco de la biblioteca.
+            - Uso: Escribe simplemente /espacio.
 
         /borrar - Borra una carpeta de serie o una película/archivo, con confirmación.
             - Uso: /borrar, luego elige Serie o Película y confirma.
