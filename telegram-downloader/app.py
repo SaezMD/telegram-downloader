@@ -36,7 +36,7 @@ logger.info(f"Starting SaezMD Telegram Downloader Bot Started : {datetime.now():
 
 class Config:
     def __init__(self):
-        self.BOT_VERSION = "1.0.2"
+        self.BOT_VERSION = "1.0.3"
         self.PYROGRAM_VERSION = pyrogram_version
         self.YT_DLP_VERSION = yt_dlp.version.__version__
 
