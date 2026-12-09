@@ -11,7 +11,12 @@ services:
             - BOT_TOKEN=${BOT_TOKEN}
             - AUTHORIZED_USER_ID=${AUTHORIZED_USER_ID}
             - TZ=Europe/Madrid
+        # New in this fork
             - LOW_DISK_GB=5
+            - DISK_RESERVE_GB=1
+            - LIBRARY_DIR=/watch
+            - ORGANIZER_DRY_RUN=true   # switch to false when the messages look right
+
         volumes:
             - ./config:/config
             - ./download:/download

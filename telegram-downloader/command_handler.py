@@ -7,6 +7,7 @@ from env import Env
 from command_controller import CommandController
 from command_help import CommandHelp
 from logger_config import logger
+from library_manager import crear_serie as crear_serie_biblioteca
 
 class CommandHandler:
     def __init__(self, config):
@@ -30,7 +31,8 @@ class CommandHandler:
             "addkeywordpath": self.addKeywordPath,
             "delkeywordpath": self.delKeywordPath,
             "addrenamegroup": self.addRenameGroup,
-            "delrenamegroup": self.addRenameGroup,
+            "delrenamegroup": self.delRenameGroup,
+            "nueva": self.crear_serie,
         }
 
         self.command_keys = list(self.command_dict.keys())
@@ -138,3 +140,8 @@ class CommandHandler:
     async def delRenameGroup(self, client: Client, message: Message):
         await self.command_controller.delRenameGroup(client, message)
 
+    async def crear_serie(self, client: Client, message: Message):
+    # message.text conserva los espacios del nombre, a diferencia de message.command
+        partes = message.text.split(maxsplit=1)
+        nombre = partes[1] if len(partes) > 1 else ""
+        await message.reply_text(crear_serie_biblioteca(nombre))
