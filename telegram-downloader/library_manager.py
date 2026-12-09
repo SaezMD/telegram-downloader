@@ -2,6 +2,8 @@ import os
 
 LIBRARY_DIR = os.getenv("LIBRARY_DIR", "/mnt/plexmedia")
 SERIES_DIR = os.path.join(LIBRARY_DIR, "Series")
+PELICULAS_DIR = os.path.join(LIBRARY_DIR, "Peliculas")
+DOWNLOADS_DIR = os.path.join(LIBRARY_DIR, "downloads")
 
 
 def validar_nombre(nombre: str) -> str | None:

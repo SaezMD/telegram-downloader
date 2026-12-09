@@ -27,6 +27,7 @@ from command_handler import CommandHandler
 from url_downloader import URLDownloader
 from pending_handler import PendingMessagesHandler
 from info_handler import InfoMessages
+from borrar import manejar_callback as manejar_callback_borrar
 
 #uvloop.install()
 
@@ -447,6 +448,10 @@ async def handle_series_callback(client, cq: CallbackQuery):
 
     await cq.message.edit_text(poner_resultado(cq.message.text.markdown, resultado))
     await cq.answer()
+
+@app.on_callback_query(filters.regex(r'^del:'))
+async def handle_delete_callback(client, cq: CallbackQuery):
+    await manejar_callback_borrar(cq)
 
 if __name__ == "__main__":
 

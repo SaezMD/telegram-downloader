@@ -8,6 +8,7 @@ from command_controller import CommandController
 from command_help import CommandHelp
 from logger_config import logger
 from library_manager import crear_serie as crear_serie_biblioteca
+from borrar import menu_inicio as menu_borrar_inicio
 
 class CommandHandler:
     def __init__(self, config):
@@ -33,6 +34,7 @@ class CommandHandler:
             "addrenamegroup": self.addRenameGroup,
             "delrenamegroup": self.delRenameGroup,
             "nueva": self.crear_serie,
+            "borrar": self.borrar,
         }
 
         self.command_keys = list(self.command_dict.keys())
@@ -145,3 +147,7 @@ class CommandHandler:
         partes = message.text.split(maxsplit=1)
         nombre = partes[1] if len(partes) > 1 else ""
         await message.reply_text(crear_serie_biblioteca(nombre))
+
+    async def borrar(self, client: Client, message: Message):
+        texto, markup = menu_borrar_inicio()
+        await message.reply_text(texto, reply_markup=markup, parse_mode=enums.ParseMode.DISABLED)
